@@ -1,0 +1,272 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum RoleName {
+  admin
+  recepcionista
+  dentista
+  paciente
+}
+
+enum AppointmentStatus {
+  programada
+  confirmada
+  en_espera
+  en_atencion
+  finalizada
+  cancelada
+  reprogramada
+  no_asistio
+}
+
+enum AttendanceStatus {
+  iniciada
+  finalizada
+}
+
+enum NotificationStatus {
+  pendiente
+  enviada
+  fallida
+  leida
+}
+
+enum NotificationType {
+  confirmacion
+  recordatorio
+  retraso
+  adelanto
+  reprogramacion
+  cancelacion
+}
+
+enum AppointmentSource {
+  recepcion
+  paciente
+  sistema
+}
+
+enum DevicePlatform {
+  ios
+  android
+}
+
+model Role {
+  id          String   @id @default(cuid())
+  name        RoleName @unique
+  description String?
+  createdAt   DateTime @default(now()) @map("created_at")
+  users       User[]
+
+  @@map("roles")
+}
+
+model User {
+  id           String      @id @default(cuid())
+  roleId       String      @map("role_id")
+  email        String      @unique
+  passwordHash String      @map("password_hash")
+  firstName    String      @map("first_name")
+  lastName     String      @map("last_name")
+  phone        String?
+  isActive     Boolean     @default(true) @map("is_active")
+  createdAt    DateTime    @default(now()) @map("created_at")
+  updatedAt    DateTime    @updatedAt @map("updated_at")
+  role         Role        @relation(fields: [roleId], references: [id])
+  patient      Patient?
+  dentist      Dentist?
+  createdAppointments Appointment[] @relation("AppointmentCreatedBy")
+  updatedAppointments Appointment[] @relation("AppointmentUpdatedBy")
+  auditLogs    AuditLog[]
+
+  @@index([roleId])
+  @@map("users")
+}
+
+model Patient {
+  id             String         @id @default(cuid())
+  userId         String?        @unique @map("user_id")
+  documentType   String?        @map("document_type")
+  documentNumber String?        @unique @map("document_number")
+  firstName      String         @map("first_name")
+  lastName       String         @map("last_name")
+  birthDate      DateTime?      @map("birth_date")
+  phone          String?
+  email          String?
+  address        String?
+  notes          String?
+  isActive       Boolean        @default(true) @map("is_active")
+  createdAt      DateTime       @default(now()) @map("created_at")
+  updatedAt      DateTime       @updatedAt @map("updated_at")
+  user           User?          @relation(fields: [userId], references: [id])
+  appointments   Appointment[]
+  devices        Device[]
+  notifications  Notification[]
+
+  @@map("patients")
+}
+
+model Dentist {
+  id            String        @id @default(cuid())
+  userId        String?       @unique @map("user_id")
+  licenseNumber String?       @unique @map("license_number")
+  specialty     String?
+  firstName     String        @map("first_name")
+  lastName      String        @map("last_name")
+  phone         String?
+  email         String?
+  isActive      Boolean       @default(true) @map("is_active")
+  createdAt     DateTime      @default(now()) @map("created_at")
+  updatedAt     DateTime      @updatedAt @map("updated_at")
+  user          User?         @relation(fields: [userId], references: [id])
+  appointments  Appointment[]
+  attendances   Attendance[]
+  predictions   Prediction[]
+
+  @@map("dentists")
+}
+
+model Procedure {
+  id                     String        @id @default(cuid())
+  name                   String        @unique
+  description            String?
+  defaultDurationMinutes Int           @map("default_duration_minutes")
+  isActive               Boolean       @default(true) @map("is_active")
+  createdAt              DateTime      @default(now()) @map("created_at")
+  updatedAt              DateTime      @updatedAt @map("updated_at")
+  appointments           Appointment[]
+
+  @@map("procedures")
+}
+
+model Appointment {
+  id                        String             @id @default(cuid())
+  patientId                 String             @map("patient_id")
+  dentistId                 String             @map("dentist_id")
+  procedureId               String             @map("procedure_id")
+  status                    AppointmentStatus
+  scheduledStartAt          DateTime           @map("scheduled_start_at")
+  scheduledEndAt            DateTime           @map("scheduled_end_at")
+  estimatedStartAt          DateTime?          @map("estimated_start_at")
+  estimatedEndAt            DateTime?          @map("estimated_end_at")
+  reason                    String?
+  source                    AppointmentSource  @default(recepcion)
+  createdByUserId           String?            @map("created_by_user_id")
+  updatedByUserId           String?            @map("updated_by_user_id")
+  cancelledAt               DateTime?          @map("cancelled_at")
+  cancellationReason        String?            @map("cancellation_reason")
+  rescheduledFromAppointmentId String?         @map("rescheduled_from_appointment_id")
+  createdAt                 DateTime           @default(now()) @map("created_at")
+  updatedAt                 DateTime           @updatedAt @map("updated_at")
+  patient                   Patient            @relation(fields: [patientId], references: [id])
+  dentist                   Dentist            @relation(fields: [dentistId], references: [id])
+  procedure                 Procedure          @relation(fields: [procedureId], references: [id])
+  createdByUser             User?              @relation("AppointmentCreatedBy", fields: [createdByUserId], references: [id])
+  updatedByUser             User?              @relation("AppointmentUpdatedBy", fields: [updatedByUserId], references: [id])
+  attendance                Attendance?
+  predictions               Prediction[]
+  notifications             Notification[]
+  rescheduledFromAppointment Appointment?     @relation("AppointmentReschedule", fields: [rescheduledFromAppointmentId], references: [id])
+  rescheduledAppointments   Appointment[]      @relation("AppointmentReschedule")
+
+  @@index([patientId])
+  @@index([dentistId])
+  @@index([status])
+  @@index([scheduledStartAt])
+  @@index([dentistId, scheduledStartAt])
+  @@map("appointments")
+}
+
+model Attendance {
+  id                    String           @id @default(cuid())
+  appointmentId         String           @unique @map("appointment_id")
+  dentistId             String           @map("dentist_id")
+  startedAt             DateTime         @map("started_at")
+  endedAt               DateTime?        @map("ended_at")
+  actualDurationMinutes Int?             @map("actual_duration_minutes")
+  status                AttendanceStatus
+  notes                 String?
+  createdAt             DateTime         @default(now()) @map("created_at")
+  updatedAt             DateTime         @updatedAt @map("updated_at")
+  appointment           Appointment      @relation(fields: [appointmentId], references: [id])
+  dentist               Dentist          @relation(fields: [dentistId], references: [id])
+
+  @@index([appointmentId])
+  @@map("attendances")
+}
+
+model Prediction {
+  id                       String      @id @default(cuid())
+  appointmentId            String      @map("appointment_id")
+  dentistId                String      @map("dentist_id")
+  predictedStartAt         DateTime    @map("predicted_start_at")
+  predictedEndAt           DateTime    @map("predicted_end_at")
+  predictedDurationMinutes Int         @map("predicted_duration_minutes")
+  delayMinutes             Int         @default(0) @map("delay_minutes")
+  modelVersion             String      @default("rules-v1") @map("model_version")
+  inputSnapshot            Json?       @map("input_snapshot")
+  createdAt                DateTime    @default(now()) @map("created_at")
+  appointment              Appointment @relation(fields: [appointmentId], references: [id])
+  dentist                  Dentist     @relation(fields: [dentistId], references: [id])
+
+  @@map("predictions")
+}
+
+model Device {
+  id         String         @id @default(cuid())
+  patientId  String         @map("patient_id")
+  platform   DevicePlatform
+  pushToken  String         @unique @map("push_token")
+  deviceName String?        @map("device_name")
+  lastSeenAt DateTime?      @map("last_seen_at")
+  isActive   Boolean        @default(true) @map("is_active")
+  createdAt  DateTime       @default(now()) @map("created_at")
+  updatedAt  DateTime       @updatedAt @map("updated_at")
+  patient    Patient        @relation(fields: [patientId], references: [id])
+
+  @@index([patientId])
+  @@map("devices")
+}
+
+model Notification {
+  id            String             @id @default(cuid())
+  patientId     String             @map("patient_id")
+  appointmentId String?            @map("appointment_id")
+  type          NotificationType
+  title         String
+  message       String
+  status        NotificationStatus @default(pendiente)
+  scheduledFor  DateTime?          @map("scheduled_for")
+  sentAt        DateTime?          @map("sent_at")
+  readAt        DateTime?          @map("read_at")
+  deliveryError String?            @map("delivery_error")
+  payload       Json?
+  createdAt     DateTime           @default(now()) @map("created_at")
+  patient       Patient            @relation(fields: [patientId], references: [id])
+  appointment   Appointment?       @relation(fields: [appointmentId], references: [id])
+
+  @@index([patientId])
+  @@map("notifications")
+}
+
+model AuditLog {
+  id         String    @id @default(cuid())
+  actorUserId String?  @map("actor_user_id")
+  entityType String    @map("entity_type")
+  entityId   String    @map("entity_id")
+  action     String
+  beforeData Json?     @map("before_data")
+  afterData  Json?     @map("after_data")
+  metadata   Json?
+  createdAt  DateTime  @default(now()) @map("created_at")
+  actorUser  User?     @relation(fields: [actorUserId], references: [id])
+
+  @@index([actorUserId])
+  @@map("audit_logs")
+}

@@ -1,0 +1,16 @@
+node_modules
+dist
+build
+.DS_Store
+
+apps/*/node_modules
+apps/*/dist
+apps/*/.env
+apps/*/coverage
+.expo
+apps/*/.expo
+.dbg
+.android-cache
+.android-ndk
+.android-sdk
+.tmp-*.png

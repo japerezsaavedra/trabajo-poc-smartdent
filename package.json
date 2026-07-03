@@ -1,0 +1,21 @@
+{
+  "name": "magister",
+  "private": true,
+  "version": "0.1.0",
+  "description": "MVP para gestion inteligente de citas dentales",
+  "workspaces": [
+    "apps/*"
+  ],
+  "scripts": {
+    "dev:api": "npm run start:dev --workspace api",
+    "dev:mobile": "npm run start --workspace mobile",
+    "dev:web": "npm run dev --workspace web",
+    "build:api": "npm run build --workspace api",
+    "build:web": "npm run build --workspace web",
+    "lint:api": "npm run lint --workspace api",
+    "lint:web": "npm run lint --workspace web",
+    "infra:up": "docker compose up -d",
+    "infra:down": "docker compose down",
+    "infra:logs": "docker compose logs -f"
+  }
+}
